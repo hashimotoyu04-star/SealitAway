@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f291a926de926ae4395399f1fa264ae3, type: 3}
+  m_Name: EnemyTypeData
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyTypeData
+  enemyTypeName: Plague
+  enemyPrefab: {fileID: 2105455706928994810, guid: 3cdf33e7702d96e46bba71a2a1067983, type: 3}
+  spawnWeight: 1
+  minDifficultyToSpawn: 0
+  moveSpeed: 1.2
+  repelDuration: 1.5
+  attackDistance: 2
+  groundHeight: 0
+  eyeGlowColor: {r: 0, g: 0.8013717, b: 1, a: 1}
+  eyeGlowStartDistance: 10
+  maxGlowIntensity: 3
+  jumpscareDistance: 1.5
+  matchPlayerYInJumpscare: 1
+  jumpscareHeightOffset: -1.5
+  jumpscareDuration: 1.2
+  jumpscareShakeMagnitude: 0.08
+  jumpscareSounds:
+  - {fileID: 8300000, guid: e5ff7ad88024aa245b00d804aa2272dc, type: 3}
+  - {fileID: 8300000, guid: 29dcea27a1497ca48948969bc589ad7d, type: 3}
+  pauseTimeScaleOnJumpscareEnd: 0
+  footStepSound: {fileID: 8300000, guid: 6f37c097b02c95b48ad89a9dd800d59b, type: 3}
+  footStepVolume: 1
