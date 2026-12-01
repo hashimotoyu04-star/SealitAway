@@ -8,6 +8,7 @@ public class MakePedestal : MonoBehaviour
 {
     [Header("参照")]
     [SerializeField] private Material stoneMaterial;
+    [SerializeField] private Material glyphMaterial;
     [SerializeField] private Texture2D glyphTexture;
     [SerializeField] private string pedestalLayerName = "Pedestal";
 
@@ -19,7 +20,7 @@ public class MakePedestal : MonoBehaviour
 
     [Header("上面ライト設定（台座注視時に点灯）")]
     [SerializeField] private Color topLightColor = new Color(0.85f, 0.92f, 1.0f);
-    [SerializeField] private float activeLightIntensity = 3.5f;
+    [SerializeField] private float activeLightIntensity = 0.6f;
     [SerializeField] private float idleLightIntensity = 0f;
 
     [Header("古代文字（石碑面）設定")]
@@ -119,16 +120,17 @@ public class MakePedestal : MonoBehaviour
     {
         GameObject lightObj = new GameObject("PedestalTopLight");
         lightObj.transform.SetParent(parent);
-        lightObj.transform.localPosition = new Vector3(0f, height + 0.85f, 0f);
+        // 少し高い位置（1.5m上）から広く柔らかく照らして中央の白飛びを防ぐ
+        lightObj.transform.localPosition = new Vector3(0f, height + 1.5f, 0f);
         lightObj.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
 
         topLight = lightObj.AddComponent<Light>();
         topLight.type = LightType.Spot;
         topLight.color = topLightColor;
-        topLight.intensity = activeLightIntensity;
-        topLight.range = 1.6f;
-        topLight.spotAngle = 55f;
-        topLight.innerSpotAngle = 35f;
+        topLight.intensity = idleLightIntensity; // 初期状態は消灯（0）にする
+        topLight.range = 4.0f;                   // 照射距離を広げて減衰の白飛びを防止
+        topLight.spotAngle = 65f;
+        topLight.innerSpotAngle = 45f;
         topLight.shadows = LightShadows.None;
 
         int layerIndex = LayerMask.NameToLayer(pedestalLayerName);
@@ -152,7 +154,7 @@ public class MakePedestal : MonoBehaviour
         foreach (Transform child in obj.transform) SetLayerRecursively(child.gameObject, layer);
     }
 
-    private void CreateGlyphFace(Transform parent)
+private void CreateGlyphFace(Transform parent)
     {
         GameObject face = GameObject.CreatePrimitive(PrimitiveType.Quad);
         face.name = "AncientGlyphFace";
@@ -160,15 +162,16 @@ public class MakePedestal : MonoBehaviour
         DestroyImmediate(face.GetComponent<Collider>());
 
         float margin = 0.86f;
+        // 0.002f だと遠距離で台座に埋もれるため 0.01f に変更
         if (textOnTop)
         {
-            face.transform.localPosition = new Vector3(0f, height + 0.002f, 0f);
+            face.transform.localPosition = new Vector3(0f, height + 0.01f, 0f);
             face.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             face.transform.localScale = new Vector3(width * margin, depth * margin, 1f);
         }
         else
         {
-            face.transform.localPosition = new Vector3(0f, height * 0.5f, -depth * 0.5f - 0.002f);
+            face.transform.localPosition = new Vector3(0f, height * 0.5f, -depth * 0.5f - 0.01f);
             face.transform.localRotation = Quaternion.identity;
             face.transform.localScale = new Vector3(width * margin, height * margin, 1f);
         }
@@ -181,37 +184,13 @@ public class MakePedestal : MonoBehaviour
 
     private Material GetGlyphMaterial()
     {
-        if (runtimeGlyphMat == null)
+        if (glyphMaterial != null)
         {
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            runtimeGlyphMat = new Material(shader);
-
-            if (runtimeGlyphMat.HasProperty("_Surface"))
-            {
-                runtimeGlyphMat.SetFloat("_Surface", 1f);
-                runtimeGlyphMat.SetOverrideTag("RenderType", "Transparent");
-                runtimeGlyphMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                runtimeGlyphMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                runtimeGlyphMat.SetInt("_ZWrite", 0);
-                runtimeGlyphMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                runtimeGlyphMat.renderQueue = 3000;
-            }
-            else
-            {
-                runtimeGlyphMat.SetFloat("_Mode", 3f);
-                runtimeGlyphMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                runtimeGlyphMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                runtimeGlyphMat.SetInt("_ZWrite", 0);
-                runtimeGlyphMat.EnableKeyword("_ALPHABLEND_ON");
-                runtimeGlyphMat.renderQueue = 3000;
-            }
-            runtimeGlyphMat.EnableKeyword("_EMISSION");
+            glyphMaterial.mainTexture = glyphTexture;
+            if (glyphMaterial.HasProperty("_BaseMap")) glyphMaterial.SetTexture("_BaseMap", glyphTexture);
+            return glyphMaterial;
         }
-
-        runtimeGlyphMat.mainTexture = glyphTexture;
-        runtimeGlyphMat.SetColor("_EmissionColor", glyphColor * glyphEmission);
-        runtimeGlyphMat.color = glyphColor;
-        return runtimeGlyphMat;
+        return stoneMaterial;
     }
 
 #if UNITY_EDITOR
