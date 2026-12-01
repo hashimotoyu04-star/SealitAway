@@ -16,7 +16,7 @@ public class BGMManager : MonoBehaviour
             bgmSource = GetComponent<AudioSource>() ?? gameObject.AddComponent<AudioSource>();
         }
         bgmSource.loop = true;
-        bgmSource.spatialBlend = 0f;
+        bgmSource.spatialBlend = 0f;        // 2Dサウンドとして再生
     }
 
     private void Start()
@@ -40,6 +40,7 @@ public class BGMManager : MonoBehaviour
         }
     }
 
+    // 進行フェーズに応じてBGMの再生・停止・切り替え
     private void HandlePhaseChanged(GameFlowManager.FlowPhase phase)
     {
         if (phase == GameFlowManager.FlowPhase.Intro || phase == GameFlowManager.FlowPhase.Playing)
@@ -58,6 +59,7 @@ public class BGMManager : MonoBehaviour
         }
     }
 
+    // 指定されたBGMを再生
     private void PlayClip(AudioClip clip)
     {
         if (bgmSource == null || clip == null) return;

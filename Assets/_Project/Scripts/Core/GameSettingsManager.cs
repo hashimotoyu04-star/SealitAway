@@ -3,15 +3,17 @@ using UnityEngine;
 using UnityEngine.Audio;
 using UnityEngine.InputSystem;
 
+// キーバインド変更に対応したゲーム内アクション一覧
 public enum GameAction
 {
-    TurnLeft,
-    LookUp,
-    TurnRight,
-    PedestalView,
-    SkillCheck
+    TurnLeft,       // 左へ45度回転
+    LookUp,         // 正面へ顔を上げる
+    TurnRight,      // 右へ45度回転
+    PedestalView,   // 台座へ視点移動
+    SkillCheck      // スキルチェック入力
 }
 
+// ゲームの難易度設定
 public enum GameDifficulty
 {
     Easy,
@@ -19,10 +21,12 @@ public enum GameDifficulty
     Hard
 }
 
+// 音量・難易度・操作キーのカスタマイズ管理とPlayerPrefsへの保存を行うクラス
 public class GameSettingsManager : MonoBehaviour
 {
     public static GameSettingsManager Instance { get; private set; }
 
+    // PlayerPrefs保存用のキー定数
     private const string PrefMasterVol = "Settings_MasterVol";
     private const string PrefBgmVol = "Settings_BgmVol";
     private const string PrefSeVol = "Settings_SeVol";
@@ -55,6 +59,7 @@ public class GameSettingsManager : MonoBehaviour
     [SerializeField] private Key defaultPedestalViewKey = Key.S;
     [SerializeField] private Key defaultSkillCheckKey = Key.Space;
 
+    // 現在の設定値
     public float MasterVolume { get; private set; }
     public float BgmVolume { get; private set; }
     public float SeVolume { get; private set; }
@@ -66,6 +71,7 @@ public class GameSettingsManager : MonoBehaviour
     public Key PedestalViewKey { get; private set; }
     public Key SkillCheckKey { get; private set; }
 
+    // 設定変更時にUIの表示などを変更するためのイベント
     public event Action OnSettingsChanged;
 
     private void Awake()
@@ -76,10 +82,13 @@ public class GameSettingsManager : MonoBehaviour
             return;
         }
         Instance = this;
+
+        // 起動時に保存済み設定を復元し，反映
         LoadSettings();
         ApplyVolumes();
     }
 
+    // 指定されたアクションに割り振られているキーを取得
     public Key GetKey(GameAction action)
     {
         return action switch
@@ -93,6 +102,7 @@ public class GameSettingsManager : MonoBehaviour
         };
     }
 
+    // 指定アクションの操作キーを変更し，保存
     public void SetKey(GameAction action, Key key)
     {
         if (key == Key.None) return;
@@ -124,6 +134,7 @@ public class GameSettingsManager : MonoBehaviour
         OnSettingsChanged?.Invoke();
     }
 
+    // 難易度を変更して保存
     public void SetDifficulty(GameDifficulty difficulty)
     {
         Difficulty = difficulty;
@@ -132,10 +143,12 @@ public class GameSettingsManager : MonoBehaviour
         OnSettingsChanged?.Invoke();
     }
 
+    // 各種音量の設定用公開メソッド
     public void SetMasterVolume(float value) => SetVolume(PrefMasterVol, value, v => MasterVolume = v);
     public void SetBgmVolume(float value) => SetVolume(PrefBgmVol, value, v => BgmVolume = v);
     public void SetSeVolume(float value) => SetVolume(PrefSeVol, value, v => SeVolume = v);
 
+    // 音量値を0~1に制限して保存・反映する共通処理
     private void SetVolume(string prefKey, float value, Action<float> setter)
     {
         float clamped = Mathf.Clamp01(value);
@@ -146,6 +159,7 @@ public class GameSettingsManager : MonoBehaviour
         OnSettingsChanged?.Invoke();
     }
 
+    // すべての設定値をデフォルト状態へ初期化し，保存
     public void ResetToDefaults()
     {
         MasterVolume = defaultMasterVolume;
@@ -175,6 +189,7 @@ public class GameSettingsManager : MonoBehaviour
         OnSettingsChanged?.Invoke();
     }
 
+    // PlayerPrefsから保存済みの設定を読み込み
     private void LoadSettings()
     {
         MasterVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefMasterVol, defaultMasterVolume));
@@ -189,6 +204,7 @@ public class GameSettingsManager : MonoBehaviour
         SkillCheckKey = LoadKeyPref(PrefKeySkillCheck, defaultSkillCheckKey);
     }
 
+    // 文字列として保存されたキー名をKey列挙型へ変換して読み込み
     private Key LoadKeyPref(string prefKey, Key fallback)
     {
         string saved = PlayerPrefs.GetString(prefKey, string.Empty);
@@ -199,6 +215,7 @@ public class GameSettingsManager : MonoBehaviour
         return fallback;
     }
 
+    // 現在の音量設定をAudioListenerおよびMixerへ適用
     private void ApplyVolumes()
     {
         AudioListener.volume = MasterVolume;
@@ -210,6 +227,7 @@ public class GameSettingsManager : MonoBehaviour
         }
     }
 
+    // 音量を人の聴覚に合わせたデシベル値へ変換
     private void SetMixerDecibel(string paramName, float linearVolume)
     {
         if (string.IsNullOrEmpty(paramName)) return;

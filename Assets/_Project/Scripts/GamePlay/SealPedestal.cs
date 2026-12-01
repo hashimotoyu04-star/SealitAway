@@ -1,21 +1,22 @@
 using UnityEngine;
 using UnityEngine.Events;
 
+// 台座制御クラス
 public class SealPedestal : MonoBehaviour
 {
     [Header("封印パラメータ")]
-    [SerializeField] private float sealDuration = 10f;
-    [SerializeField] private bool decayWhenReleased = true;
-    [SerializeField] private float decaySpeed = 0.25f;
+    [SerializeField] private float sealDuration = 10f;          // 封印完了までに必要な累積時間
+    [SerializeField] private bool decayWhenReleased = true;     // 作業中断時にゲージを減少させるか
+    [SerializeField] private float decaySpeed = 0.25f;          // 中断時のゲージ減少速度
 
     [Header("スキルチェック設定")]
-    [SerializeField] private bool enableSkillCheck = true;
-    [SerializeField] private float checkIntervalMin = 1.5f;
-    [SerializeField] private float checkIntervalMax = 2.5f;
-    [SerializeField] private float needleSpeed = 1.35f;
-    [SerializeField] private float zoneStart = 0.60f;
-    [SerializeField] private float zoneWidth = 0.20f;
-    [SerializeField] private float failPenaltyRatio = 0.25f;
+    [SerializeField] private bool enableSkillCheck = true;      
+    [SerializeField] private float checkIntervalMin = 1.5f;     // スキルチェック発生間隔の最小値
+    [SerializeField] private float checkIntervalMax = 2.5f;     // スキルチェック発生間隔の最大値
+    [SerializeField] private float needleSpeed = 1.35f;         // 針の移動速度
+    [SerializeField] private float zoneStart = 0.60f;           // 成功ゾーンの開始位置
+    [SerializeField] private float zoneWidth = 0.20f;           // 成功ゾーンの幅
+    [SerializeField] private float failPenaltyRatio = 0.25f;    // 失敗時に交代するゲージ割合
 
     [Header("演出・サウンド設定")]
     [SerializeField] private AudioSource channelingAudio;      // 詠唱中のループ音用AudioSource
@@ -33,6 +34,7 @@ public class SealPedestal : MonoBehaviour
     private bool isCompleted;
     private bool eventInvoked;
 
+    // スキルチェック失敗回数
     public int SkillCheckMissCount { get; private set; }
 
     private void Awake()
@@ -50,6 +52,7 @@ public class SealPedestal : MonoBehaviour
         SyncStateToManager();
     }
 
+    // 選択された難易度に応じて封印必要時間・針の速度・成功ゾーン幅・ペナルティを調整
     private void ApplyDifficultySettings()
     {
         if (GameSettingsManager.Instance == null) return;
@@ -58,7 +61,8 @@ public class SealPedestal : MonoBehaviour
         {
             case GameDifficulty.Easy:
                 sealDuration = 8f;
-                needleSpeed = 1.05f;                    zoneWidth = 0.28f;
+                needleSpeed = 1.05f;                    
+                zoneWidth = 0.28f;
                 failPenaltyRatio = 0.15f;
                 break;
             case GameDifficulty.Normal:
@@ -68,7 +72,7 @@ public class SealPedestal : MonoBehaviour
                 failPenaltyRatio = 0.25f;
                 break;
             case GameDifficulty.Hard:
-                sealDuration = 13f;
+                sealDuration = 15f;
                 needleSpeed = 1.65f;
                 zoneWidth = 0.14f;
                 failPenaltyRatio = 0.35f;
@@ -84,9 +88,11 @@ public class SealPedestal : MonoBehaviour
         UpdateReleaseDecay();
         SyncStateToManager();
 
+        // 次のフレームに向けて長押しフラグをリセット
         isChannelingThisFrame = false;
     }
 
+    // スキルチェック発生中に針を進め，右端を超えたら失敗
     private void UpdateSkillCheckNeedle()
     {
         if (!isSkillCheckActive) return;
@@ -98,6 +104,7 @@ public class SealPedestal : MonoBehaviour
         }
     }
 
+    // このフレームに封印ボタンが押されていなければゲージを徐々に減少
     private void UpdateReleaseDecay()
     {
         if (isChannelingThisFrame) return;
@@ -109,6 +116,7 @@ public class SealPedestal : MonoBehaviour
         StopChannelingSound();
     }
 
+    // プレイヤーが台座を見ていて左クリックを押しているとき呼び出す
     public void AdvanceSeal()
     {
         if (isCompleted) return;
@@ -116,7 +124,8 @@ public class SealPedestal : MonoBehaviour
         isChannelingThisFrame = true;
         currentSealTime = Mathf.Min(sealDuration, currentSealTime + Time.deltaTime);
         PlayChannelingSound();
-
+        
+        // 一定間隔ごとにランダムでスキルチェックを発生
         if (enableSkillCheck && !isSkillCheckActive)
         {
             nextSkillCheckTimer -= Time.deltaTime;
@@ -127,6 +136,7 @@ public class SealPedestal : MonoBehaviour
         SyncStateToManager();
     }
 
+    // スキルチェック中にタイミングキーが押された際，成否判定
     public void TriggerSkillCheckInput()
     {
         if (!isSkillCheckActive || isCompleted) return;
@@ -137,6 +147,7 @@ public class SealPedestal : MonoBehaviour
         SyncStateToManager();
     }
 
+    // スキルチェックを開始し，音声を再生
     private void StartSkillCheck()
     {
         isSkillCheckActive = true;
@@ -146,12 +157,13 @@ public class SealPedestal : MonoBehaviour
         PlayOneShotClip(skillCheckStartClip);
     }
 
+    // スキルチェックの成否を確定し，UI記録・SE再生・ペナルティを適用
     private void ResolveSkillCheck(bool isSuccess)
     {
         ClearSkillCheckState();
         ResetSkillCheckTimer();
 
-        // リザルト画面側のスクリプトへ成功・失敗を通知する
+        // リザルト画面側のスクリプトへ成功・失敗を記録
         var uiGuide = FindFirstObjectByType<GameUIGuideAndResult>();
         if (uiGuide != null)
         {
@@ -164,6 +176,7 @@ public class SealPedestal : MonoBehaviour
             return;
         }
 
+        // 失敗時は封印進捗を減少
         currentSealTime = Mathf.Max(0f, currentSealTime - sealDuration * failPenaltyRatio);
         SkillCheckMissCount++;
         PlayOneShotClip(skillCheckFailClip);
@@ -177,6 +190,7 @@ public class SealPedestal : MonoBehaviour
 
     private void ResetSkillCheckTimer() => nextSkillCheckTimer = Random.Range(checkIntervalMin, checkIntervalMax);
 
+    // 封印完了した際の完了処理
     private void CompleteSeal()
     {
         ClearSkillCheckState();
@@ -190,6 +204,7 @@ public class SealPedestal : MonoBehaviour
         }
     }
 
+    // 現在の封印進捗や針の位置をGameStateManagerと同期
     private void SyncStateToManager()
     {
         GameStateManager state = GameStateManager.Instance;

@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
+// 出現した敵個体の行動を制御するクラス
 [RequireComponent(typeof(AudioSource))]
 public class EnemyController : MonoBehaviour
 {
@@ -18,14 +19,15 @@ public class EnemyController : MonoBehaviour
     private EnemySpawner spawner;
     private AudioSource audioSource;
 
+    // マテリアルを複製せず個別に発行の強さを変えるためのプロパティブロック
     private MaterialPropertyBlock eyePropertyBlock;
     private int emissionColorId;
     private float baseEyeLightIntensity;
 
-    private Vector3 directionVector;
-    private float currentDistance;
-    private float lookedTimer;
-    private bool isAttacking;
+    private Vector3 directionVector;        // 出現方位への水平ベクトル
+    private float currentDistance;          // プレイヤーまでの現在距離
+    private float lookedTimer;              // プレイヤーに見つめられている累積時間
+    private bool isAttacking;               // 襲撃したかフラグ
     private bool isInitialized;
 
     private void Awake()
@@ -34,6 +36,7 @@ public class EnemyController : MonoBehaviour
         eyePropertyBlock = new MaterialPropertyBlock();
         emissionColorId = Shader.PropertyToID(emissionColorProperty);
 
+        // 初期状態では目のライトと発光を消灯
         if (eyeLight != null)
         {
             baseEyeLightIntensity = eyeLight.intensity;
@@ -42,6 +45,7 @@ public class EnemyController : MonoBehaviour
         SetEyeGlow(0f);
     }
 
+    // スポナーによる生成直後の敵のデータの初期化
     public void Initialize(int dirIndex, PlayerController player, EnemySpawner enemySpawner, float spawnDistance, EnemyTypeData assignedTypeData = null)
     {
         typeData = assignedTypeData != null ? assignedTypeData : defaultTypeData;
@@ -52,6 +56,7 @@ public class EnemyController : MonoBehaviour
         spawner = enemySpawner;
         currentDistance = Mathf.Max(spawnDistance, typeData.attackDistance);
 
+        // 45度刻みの方位インデックスから3D空間上の方向ベクトル
         float angleRad = enemyDirectionIndex * 45f * Mathf.Deg2Rad;
         directionVector = new Vector3(Mathf.Sin(angleRad), 0f, Mathf.Cos(angleRad));
 
@@ -73,6 +78,7 @@ public class EnemyController : MonoBehaviour
             return;
         }
 
+        // ポーズ中もしくは演出中は接近と足音を一時停止
         if (state.IsGameplayPaused)
         {
             if (audioSource != null && audioSource.isPlaying)
@@ -82,16 +88,20 @@ public class EnemyController : MonoBehaviour
             return;
         }
 
+        // ポーズ解除しに足音ループを再開
         if (audioSource != null && typeData.footStepSound != null && !audioSource.isPlaying)
         {
             audioSource.UnPause();
         }
 
+        // プレイヤーへ向かって一定速度で接近
         currentDistance = Mathf.Max(0f, currentDistance - typeData.moveSpeed * Time.deltaTime);
         UpdateApproachAndVisuals();
 
+        // プレイヤーに見つめられて撃退された場合はスキップ
         if (UpdateRepelProgress(state)) return;
 
+        // 攻撃距離まで到達したら襲撃演出へ移行
         if (currentDistance <= typeData.attackDistance)
         {
             isAttacking = true;
@@ -99,6 +109,7 @@ public class EnemyController : MonoBehaviour
         }
     }
 
+    // 接近中の足音ループ再生を開始
     private void StartFootstepLoop()
     {
         if (audioSource == null || typeData.footStepSound == null) return;
@@ -109,6 +120,7 @@ public class EnemyController : MonoBehaviour
         audioSource.Play();
     }
 
+    // 足音ループ再生を停止
     private void StopFootstepLoop()
     {
         if (audioSource == null) return;
@@ -118,8 +130,10 @@ public class EnemyController : MonoBehaviour
         audioSource.clip = null;
     }
 
+    // 敵の撃退
     private bool UpdateRepelProgress(GameStateManager state)
-    {
+    {   
+        // プレイヤーが台座を見ていないときに見ている方向に一定時間敵がいるとき撃退
         bool isPlayerLookingEnemy = !state.IsLookingAtPedestal && state.CurrentDirectionIndex == enemyDirectionIndex;
         if (!isPlayerLookingEnemy)
         {
@@ -136,6 +150,7 @@ public class EnemyController : MonoBehaviour
         return false;
     }
 
+    // 現在距離に基づいた座標配置・向き・目の発光強度を更新
     private void UpdateApproachAndVisuals()
     {
         Vector3 pos = directionVector * currentDistance;
@@ -146,6 +161,7 @@ public class EnemyController : MonoBehaviour
         UpdateEyeGlowByDistance();
     }
 
+    // プレイヤーに近づくにつれて目の発光強度を強める
     private void UpdateEyeGlowByDistance()
     {
         if (typeData == null || currentDistance > typeData.eyeGlowStartDistance)
@@ -159,6 +175,7 @@ public class EnemyController : MonoBehaviour
         SetEyeGlow(Mathf.Lerp(0.25f, typeData.maxGlowIntensity, proximity));
     }
 
+    // マテリアルプロパティとポイントライトに発光強度を適用
     private void SetEyeGlow(float intensity)
     {
         Color glowColor = typeData != null ? typeData.eyeGlowColor : Color.red;
@@ -182,6 +199,7 @@ public class EnemyController : MonoBehaviour
         }
     }
 
+    // 敵の正面をプレイヤーの方向に向ける
     private void FacePlayerHorizontal()
     {
         if (playerController == null) return;
@@ -189,9 +207,12 @@ public class EnemyController : MonoBehaviour
         transform.LookAt(lookTarget);
     }
 
+    // 襲撃演出
     private IEnumerator JumpscareRoutine(GameStateManager state)
     {
         StopFootstepLoop();
+
+        // プレイヤーのカメラを襲撃する敵のほうへ向ける
         playerController.RegisterJumpscareTarget(transform);
         state.StartJumpscare();
 
@@ -206,6 +227,7 @@ public class EnemyController : MonoBehaviour
         FacePlayerHorizontal();
         PlayJumpscareSounds();
 
+        // 実時間ペースで振動
         float elapsed = 0f;
         while (elapsed < typeData.jumpscareDuration)
         {
@@ -223,6 +245,7 @@ public class EnemyController : MonoBehaviour
         GameFlowManager.Instance?.TriggerGameOver();
     }
 
+    // 襲撃音声を再生
     private void PlayJumpscareSounds()
     {
         if (audioSource == null || typeData.jumpscareSounds == null) return;
@@ -234,6 +257,7 @@ public class EnemyController : MonoBehaviour
         }
     }
 
+    // 撃退成功時に足音を止め，使用中方位角を解放
     private void RemoveEnemy()
     {
         StopFootstepLoop();
